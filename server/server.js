@@ -3,6 +3,8 @@ import express from "express";     // Express framework for building APIs
 import "dotenv/config";            // Load environment variables from .env
 import cors from "cors";           // Middleware to handle Cross-Origin requests
 import http from "http";           // Node.js built-in module to create HTTP server
+import { connect } from "http2";
+import { connectDb } from "./lib/db.js";
 
 // ------------------- Initialize App ------------------- //
 const app = express();             // Create an Express application
@@ -20,6 +22,10 @@ app.use(cors());
 app.use("/api/status", (req, res) => {
   res.send("✅ Server is live");
 });
+
+
+//--------------------Connection to MONGODB----------------------
+await connectDb();
 
 // ------------------- Server Listening ------------------- //
 // Define the port from environment variables OR fallback to 5000
