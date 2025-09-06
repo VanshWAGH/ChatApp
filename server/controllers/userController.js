@@ -1,30 +1,30 @@
-import bcrypt from "bcryptjs"; 
+import bcrypt from "bcryptjs";
 import { generateToken } from "../lib/utils.js"; // Import JWT generator
-import User from "../models/User.js";            // Import User model
+import User from "../models/User.js";
+import cloudinary from "../lib/cloudinary.js"; // Import Cloudinary config
 
 // ------------------- Signup a New User ------------------- //
 // Controller function for registering a new user
 export const signup = async (req, res) => {
-  // Extract required fields from request body
   const { fullName, email, password, bio } = req.body;
 
   try {
-    // 1. Check if all required fields are present
+    // 1. Validate required fields
     if (!fullName || !email || !password || !bio) {
       return res.json({ success: false, message: "Missing Details" });
     }
 
-    // 2. Check if the user already exists with the same email
+    // 2. Check if user already exists
     const user = await User.findOne({ email });
     if (user) {
       return res.json({ success: false, message: "Account already exists" });
     }
 
-    // 3. Hash the password for security
-    const salt = await bcrypt.genSalt(10); // Generate salt
-    const hashedPassword = await bcrypt.hash(password, salt); // Hash password
+    // 3. Hash password securely
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
-    // 4. Create a new user in the database
+    // 4. Create new user
     const newUser = await User.create({
       fullName,
       email,
@@ -32,11 +32,10 @@ export const signup = async (req, res) => {
       bio,
     });
 
-    // 5. Generate JWT token for the new user
+    // 5. Generate JWT
     const token = generateToken(newUser._id);
 
-    // 6. Send success response back to client
-    // 🚨 FIX: remove password before sending response
+    // 6. Prepare user response (remove password)
     const userResponse = newUser.toObject();
     delete userResponse.password;
 
@@ -53,7 +52,6 @@ export const signup = async (req, res) => {
 };
 
 // ------------------- Login a User ------------------- //
-// Controller function for logging in an existing user
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -64,20 +62,19 @@ export const login = async (req, res) => {
       return res.json({ success: false, message: "Invalid credentials" });
     }
 
-    // 2. Compare entered password with hashed password
+    // 2. Validate password
     const isPasswordCorrect = await bcrypt.compare(password, userData.password);
     if (!isPasswordCorrect) {
       return res.json({ success: false, message: "Invalid credentials" });
     }
 
-    // 3. Generate token for the user
+    // 3. Generate token
     const token = generateToken(userData._id);
 
-    // 🚨 FIX: remove password before sending response
+    // 4. Prepare response (remove password)
     const userResponse = userData.toObject();
     delete userResponse.password;
 
-    // 4. Send success response
     res.json({
       success: true,
       user: userResponse,
@@ -91,8 +88,45 @@ export const login = async (req, res) => {
 };
 
 // ------------------- Check if User is Authenticated ------------------- //
-// Controller to check if user is authenticated
 export const checkAuth = (req, res) => {
-  // req.user is set in middleware after verifying token
   res.json({ success: true, user: req.user });
+};
+
+// ------------------- Update User Profile ------------------- //
+export const updateProfile = async (req, res) => {
+  try {
+    const { profilePic, bio, fullName } = req.body;
+    const userId = req.user._id;
+
+    let updatedUser;
+
+    if (!profilePic) {
+      // Case 1: No new profile pic → update only bio + fullName
+      updatedUser = await User.findByIdAndUpdate(
+        userId,
+        { bio, fullName },
+        { new: true }
+      );
+    } else {
+      // Case 2: Upload profile pic to Cloudinary
+      const upload = await cloudinary.uploader.upload(profilePic, {
+        folder: "profile_pics", // optional: keeps uploads organized
+      });
+
+      updatedUser = await User.findByIdAndUpdate(
+        userId,
+        { profilePic: upload.secure_url, bio, fullName },
+        { new: true }
+      );
+    }
+
+    // Remove password before sending back
+    const userResponse = updatedUser.toObject();
+    delete userResponse.password;
+
+    res.json({ success: true, user: userResponse });
+  } catch (error) {
+    console.log("Update profile error:", error);
+    res.json({ success: false, message: error.message });
+  }
 };
