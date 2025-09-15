@@ -3,12 +3,39 @@ import express from "express";     // Express framework for building APIs
 import "dotenv/config";            // Load environment variables from .env
 import cors from "cors";           // Middleware to handle Cross-Origin requests
 import http from "http";           // Node.js built-in module to create HTTP server
-import { connect } from "http2";
 import { connectDb } from "./lib/db.js";
+import userRouter from "./routes/userRoutes.js";
+import messageRouter from "./routes/messageRoutes.js"; // ✅ fixed typo
+import { Server } from "socket.io";
 
 // ------------------- Initialize App ------------------- //
-const app = express();             // Create an Express application
+const app = express();                 // Create an Express application
 const server = http.createServer(app); // Create an HTTP server using Express app
+
+// ------------------- Socket.io server ------------------- //
+export const io = new Server(server, {
+  cors: { origin: "*" }
+});
+
+// ------------------- Store online users ------------------- //
+export const userSocketMap = {}; // { userId: socketId }
+
+// ------------------- Socket.io connection handler ------------------- //
+io.on("connection", (socket) => {
+  const userId = socket.handshake.query.userId;
+  console.log("User Connected", userId);
+
+  if (userId) userSocketMap[userId] = socket.id;
+
+  // Emit online users to all connected clients
+  io.emit("getOnlineUsers", Object.keys(userSocketMap));
+
+  socket.on("disconnect", () => {
+    console.log("User Disconnected", userId);
+    delete userSocketMap[userId];
+    io.emit("getOnlineUsers", Object.keys(userSocketMap));
+  });
+});
 
 // ------------------- Middleware ------------------- //
 // Parse incoming JSON requests with a maximum size of 4MB
@@ -23,15 +50,15 @@ app.use("/api/status", (req, res) => {
   res.send("✅ Server is live");
 });
 
+// Routes setup
+app.use("/api/auth", userRouter);
+app.use("/api/messages", messageRouter);
 
-//--------------------Connection to MONGODB----------------------
+// ------------------- Connect to MongoDB ------------------- //
 await connectDb();
 
 // ------------------- Server Listening ------------------- //
-// Define the port from environment variables OR fallback to 5000
 const PORT = process.env.PORT || 5000;
-
-// Start the server and listen on the defined PORT
 server.listen(PORT, () => {
   console.log("🚀 Server is running on PORT: " + PORT);
 });

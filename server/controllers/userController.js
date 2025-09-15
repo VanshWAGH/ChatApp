@@ -4,7 +4,6 @@ import User from "../models/User.js";
 import cloudinary from "../lib/cloudinary.js"; // Import Cloudinary config
 
 // ------------------- Signup a New User ------------------- //
-// Controller function for registering a new user
 export const signup = async (req, res) => {
   const { fullName, email, password, bio } = req.body;
 
@@ -15,8 +14,8 @@ export const signup = async (req, res) => {
     }
 
     // 2. Check if user already exists
-    const user = await User.findOne({ email });
-    if (user) {
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
       return res.json({ success: false, message: "Account already exists" });
     }
 
@@ -46,7 +45,7 @@ export const signup = async (req, res) => {
       message: "Account created successfully",
     });
   } catch (error) {
-    console.log("Signup error", error);
+    console.error("Signup error:", error);
     res.json({ success: false, message: error.message });
   }
 };
@@ -82,7 +81,7 @@ export const login = async (req, res) => {
       message: "Login successful",
     });
   } catch (error) {
-    console.log("Login error", error);
+    console.error("Login error:", error);
     res.json({ success: false, message: error.message });
   }
 };
@@ -120,13 +119,17 @@ export const updateProfile = async (req, res) => {
       );
     }
 
+    if (!updatedUser) {
+      return res.json({ success: false, message: "User not found" });
+    }
+
     // Remove password before sending back
     const userResponse = updatedUser.toObject();
     delete userResponse.password;
 
     res.json({ success: true, user: userResponse });
   } catch (error) {
-    console.log("Update profile error:", error);
+    console.error("Update profile error:", error);
     res.json({ success: false, message: error.message });
   }
 };
