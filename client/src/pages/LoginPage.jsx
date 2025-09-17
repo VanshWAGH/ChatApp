@@ -1,5 +1,7 @@
-import React, { useState } from 'react'
+import React, { useContext, useState } from 'react'
+import { useNavigate } from 'react-router-dom'   // ✅ added
 import assets from '../assets/assets'
+import { AuthContext } from '../../context/AuthContext';
 
 const LoginPage = () => {
   const [currState, setCurrState] = useState("Sign up");
@@ -9,12 +11,27 @@ const LoginPage = () => {
   const [bio, setBio] = useState("");
   const [isDataSubmitted, setIsDataSubmitted] = useState(false);
 
-  const onSubimtHandler = (e) => {
+  const { login } = useContext(AuthContext);
+  const navigate = useNavigate();   // ✅ navigation hook
+
+  const onSubimtHandler = async (e) => {
     e.preventDefault();
 
     if (currState === 'Sign up' && !isDataSubmitted) {
       setIsDataSubmitted(true);
       return;
+    }
+
+    try {
+      await login(
+        currState === "Sign up" ? 'signup' : 'login',
+        { fullName, email, password, bio }
+      );
+
+      // ✅ navigate after successful login/signup
+      navigate('/home');
+    } catch (error) {
+      console.error("Login failed:", error);
     }
   }
 
